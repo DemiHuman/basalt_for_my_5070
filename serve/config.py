@@ -369,6 +369,53 @@ def start_items(file_words: list[str], cli_words: list[str], grammar: tuple[bool
     return items
 
 
+# --- defaults for a card that cannot hold the model --------------------------
+# Under 16 GiB the experts that do not fit stay in system RAM, so every MiB of VRAM left to them is decode speed: int8 KV
+# instead of fp16 (half the cache; what docs/models recommends), a small slot pool instead of 64 slots (each slot's cells
+# come from the KV pool, so a big pool takes the VRAM the experts could use) and the reserve at 512 MiB. An explicit flag
+# always wins; BASALT_SMALL_CARD_DEFAULTS=0 turns the whole thing off.
+SMALL_CARD_MIB = 16 << 10
+SMALL_CARD_WORDS = (("--kv", "int8"), ("--max-running", "8"), ("--vram-reserve-mib", "512"))
+SMALL_CARD_OFF = ("0", "off", "false", "no")
+
+
+def small_card_enabled() -> bool:
+    """Whether the small-card defaults apply at all (BASALT_SMALL_CARD_DEFAULTS=0 turns them off)."""
+    return (os.environ.get("BASALT_SMALL_CARD_DEFAULTS") or "auto").strip().lower() not in SMALL_CARD_OFF
+
+
+def main_card_mib(gpu: str | None) -> int | None:
+    """The main card's total VRAM in MiB, as nvidia-smi reports it; None when there is no card or it cannot be read."""
+    first = ((gpu or "0").split(",")[0] or "0").strip()
+    if not first.isdigit():
+        return None
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits",
+                              "-i", first], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    line = (out.stdout or "").strip().splitlines()[0] if (out.stdout or "").strip() else ""
+    try:
+        return int(line)
+    except ValueError:
+        return None
+
+
+def small_card_words(args: list[str], gpu: str | None) -> list[str]:
+    """The SMALL_CARD_WORDS the flags in `args` left out, for a main card under SMALL_CARD_MIB; [] otherwise."""
+    if not small_card_enabled():
+        return []
+    total = main_card_mib(gpu)
+    if total is None or total >= SMALL_CARD_MIB:
+        return []
+    given = {word.split("=", 1)[0] for word in args if word.startswith("--")}
+    words: list[str] = []
+    for flag, value in SMALL_CARD_WORDS:
+        if flag not in given:
+            words += [flag, value]
+    return words
+
+
 def slots_text(slots: int, per_slot: int, pool: bool) -> str:
     """The startup slot line: the slots and the context each one can reach (the KV pool) or holds (--no-kv-pool)."""
     return f"slots {slots} \u00d7 {'up to ' if pool else ''}{per_slot} ctx"

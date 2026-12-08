@@ -32,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # also runnable a
 from serve import ROOT, service  # noqa: E402
 from serve.config import (build_parser, check_engine_flags,  # noqa: E402
                           engine_flags_of, grammar_words, model_line, model_settings, more_samplers_on,
-                          sampling_defaults_from_config, sampling_items, shared_line, slots_text,
+                          sampling_defaults_from_config, sampling_items, shared_line, slots_text, small_card_words,
                           start_items, with_spec)
 from serve.engine import process as engine_process  # noqa: E402
 from serve.engine import lifeline  # noqa: E402
@@ -271,6 +271,11 @@ def check_model(a, file_engine: list[str], cli_engine: list[str], used_argv: lis
                 for flag, value in (("--gpu-mode", gpu_text(a.gpu_mode)), ("--gpu-share", gpu_text(a.gpu_share))):
                     if value:
                         cfg["args"] += [flag, value]
+            small = small_card_words(cfg["args"], gpu_text(a.gpu))
+            if small:
+                cfg["args"] += small
+                lines.append("[server] defaults " + " ".join(small)
+                             + " (a card under 16 GiB: an explicit flag wins, BASALT_SMALL_CARD_DEFAULTS=0 turns these off)")
     for flag in a.skipped:
         lines.append(tagged("engine", f"{flag[2:]} from the top level: this model has no such flag, skipped"))
     cfg["items"] = start_items(file_engine, cli_engine,
