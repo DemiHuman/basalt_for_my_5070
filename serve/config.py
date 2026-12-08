@@ -372,10 +372,11 @@ def start_items(file_words: list[str], cli_words: list[str], grammar: tuple[bool
 # --- defaults for a card that cannot hold the model --------------------------
 # Under 16 GiB the experts that do not fit stay in system RAM, so every MiB of VRAM left to them is decode speed: int8 KV
 # instead of fp16 (half the cache; what docs/models recommends), a small slot pool instead of 64 slots (each slot's cells
-# come from the KV pool, so a big pool takes the VRAM the experts could use) and the reserve at 512 MiB. An explicit flag
-# always wins; BASALT_SMALL_CARD_DEFAULTS=0 turns the whole thing off.
+# come from the KV pool, so a big pool takes the VRAM the experts could use) and the reserve at its floor of 256 MiB (the
+# engine raises it to what the kernels need if that is more). An explicit flag always wins;
+# BASALT_SMALL_CARD_DEFAULTS=0 turns the whole thing off.
 SMALL_CARD_MIB = 16 << 10
-SMALL_CARD_WORDS = (("--kv", "int8"), ("--max-running", "8"), ("--vram-reserve-mib", "512"))
+SMALL_CARD_WORDS = (("--kv", "int8"), ("--max-running", "8"), ("--vram-reserve-mib", "256"))
 SMALL_CARD_OFF = ("0", "off", "false", "no")
 
 

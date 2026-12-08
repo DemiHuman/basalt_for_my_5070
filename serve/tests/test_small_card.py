@@ -13,7 +13,7 @@ class SmallCardDefaults(unittest.TestCase):
 
     def test_defaults_under_16_gib(self):
         self.assertEqual(self.words(["--model", "m.basalt"], 12227),
-                         ["--kv", "int8", "--max-running", "8", "--vram-reserve-mib", "512"])
+                         ["--kv", "int8", "--max-running", "8", "--vram-reserve-mib", "256"])
 
     def test_nothing_at_16_gib(self):
         self.assertEqual(self.words(["--model", "m.basalt"], 16384), [])
@@ -23,7 +23,7 @@ class SmallCardDefaults(unittest.TestCase):
 
     def test_one_explicit_flag_leaves_the_rest(self):
         self.assertEqual(self.words(["--kv", "nvfp4"], 8000),
-                         ["--max-running", "8", "--vram-reserve-mib", "512"])
+                         ["--max-running", "8", "--vram-reserve-mib", "256"])
 
     def test_no_card(self):
         self.assertEqual(self.words([], None), [])
